@@ -1,6 +1,6 @@
 {
   "name": "@verbatra/action",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "Composite GitHub Action that runs the verbatra CLI in CI and surfaces results as annotations and a job summary",
@@ -15,14 +15,18 @@
     "url": "https://github.com/verbatra/action/issues"
   },
   "engines": {
-    "node": ">=22.14.0"
+    "node": "^22.22.0 || >=24"
   },
   "scripts": {
     "test": "vitest run --coverage",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:shell": "bash tests/shell/run-all.sh",
+    "docs:usage": "node scripts/generate-usage.mjs",
+    "docs:usage:check": "node scripts/generate-usage.mjs --check"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "5.0.1",
-    "vitest": "5.0.1"
+    "@vitest/coverage-v8": "5.1.2",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }

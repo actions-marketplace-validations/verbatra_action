@@ -5,7 +5,7 @@
 <h1 align="center">verbatra GitHub Action</h1>
 
 <p align="center">
-  Run verbatra i18n translations in CI or gate a pull request on locale drift, annotate failures, and write a job summary, using OpenAI, Anthropic, Gemini, DeepL, Google Cloud Translation, or an openai-compatible local or self-hosted model.
+  Run verbatra translations in CI, or gate a pull request on locale drift, with annotations and a job summary.
 </p>
 
 <p align="center">
@@ -16,110 +16,13 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg?color=7b1fa2&amp;labelColor=0B0B12" alt="License: MIT" /></a>
 </p>
 
-## What's new in v1
+## What's new
 
-`v1` is the only maintained line: every fix and feature lands there, and the `v1`
-tag moves to the newest release. Entries are newest first. Every v1 release has
-the same runner floor, because the action has pinned
-`actions/setup-node@820762786026740c76f36085b0efc47a31fe5020` (v7.0.0) since
-`v1.0.0` and that action runs on the `node24` runtime.
-
-### v1.2.0
-
-**Breaking.** The action now requires a recognized verbatra config directly
-inside the resolved `working-directory` and fails before installing anything when
-there is none. The lookup never walks up into a parent or ancestor directory, so
-a shared config at the repository root no longer satisfies a `working-directory`
-that points at a subdirectory. The failure names the exact path it checked and
-the input that controls it. Once a config is found, it is always passed to the
-CLI explicitly with `--config`.
-
-Also breaking: the `version` input is now rejected unless it is `0.9.3` or newer,
-because earlier CLI releases resolve a `verbatra.config.ts` import of
-`defineConfig` against the config file's own location instead of against the
-running CLI, and the action no longer works around that.
-
-This release also retired the `v2` prerelease and settled on the single `v1`
-line described above.
-
-Minimum runner: Actions Runner v2.327.1. Minimum `@verbatra/cli`: 0.9.3.
-
-### v1.1.4
-
-No breaking change, and no input contract change. Fixes the action merging its
-scratch install into the consumer's own `node_modules`, which could overwrite
-dependency versions in the checked-out tree or crash on a name collision with one
-of the CLI's transitive dependencies.
-
-Its release notes recommend moving to a `v2` line. That prerelease has since been
-retired; `v1` is the maintained line, and `v1.2.0` or newer is the upgrade.
-
-Minimum runner: Actions Runner v2.327.1.
-
-### v1.1.3
-
-No breaking change. `npm install --prefix` still parsed the consumer's existing
-`package.json`, so a pnpm or Yarn workspace-protocol dependency string there
-(`workspace:*`, pnpm's `catalog:`) crashed the install. The CLI now installs into
-an isolated scratch directory, and npm never reads the consumer's manifest.
-
-Minimum runner: Actions Runner v2.327.1.
-
-### v1.1.2
-
-No breaking change. Installing through a bare `npx --yes` put the CLI in an
-ephemeral cache that is never an ancestor of the config file on disk, so every
-`verbatra.config.ts` importing `defineConfig` failed with `CONFIG_INVALID`. The
-action now installs `@verbatra/cli` and `@verbatra/sdk` at the pinned version and
-invokes the binary through `npm exec`, which also fixed a Windows-runner failure.
-
-Minimum runner: Actions Runner v2.327.1.
-
-### v1.1.1
-
-No breaking change, and no behavior change. `action.yml`'s description was
-translation-only, which hid the read-only gate from the Marketplace listing.
-
-Minimum runner: Actions Runner v2.327.1.
-
-### v1.1.0
-
-No breaking change. Adds the `command` input, so the action can run the CLI's
-read-only `check` and `diff` commands as well as `translate`. Both are read-only:
-no provider call, no API key, no quota, so they gate a pull request from a fork.
-`command` defaults to `translate`, so existing workflows are unaffected.
-`dry-run` applies to `translate` only and is now rejected with the other two
-rather than ignored.
-
-Minimum runner: Actions Runner v2.327.1.
-
-### v1.0.1
-
-Documentation only. No breaking change, no behavior change, and no input
-contract change. The README and security policy carried at the release tag still
-described the action as unpublished with no releases; this brought the tagged
-tree in line with the default branch, which the Marketplace listing already
-rendered from.
-
-Minimum runner: Actions Runner v2.327.1.
-
-### v1.0.0
-
-First published release and the initial Marketplace listing: `translate` in CI,
-with annotations, a job summary, and the CLI's exit code propagated. Inputs:
-`version`, `config-path`, `working-directory`, `dry-run`, `node-version`.
-
-Minimum runner: Actions Runner v2.327.1.
-
-## What it does
-
-verbatra reads your locale files, works out what is missing or has drifted since the source last changed, and fills the gaps through the AI or machine-translation provider you configure, enforcing placeholder and ICU integrity on every result.
-
-This action runs `verbatra translate`, `check`, or `diff` (each with `--json`), turns the result into GitHub annotations and a job-summary table, and propagates the CLI's exit code. `check` and `diff` are read-only and need no provider API key, so they gate a pull request without spending anything.
+v1.4.0 tightens the Node.js range to LTS lines for CLI 0.13.0 and newer: from `version` 0.13.0 the action accepts only Node.js 22.22.0 or newer on the 22 line, or an even-numbered line from 24 up. It builds on v1.3.0, which added the `qa`, `qa-severity`, `qa-strict`, `require-reviewed`, `sensitive`, and `locales` inputs, the `needs-human` output, and a Node.js check before the CLI installs. See [CHANGELOG.md](./CHANGELOG.md) for every release, and [Releases](https://github.com/verbatra/action/releases) for the published notes.
 
 ## Quick start
 
-Add the action to a workflow. `working-directory` (the repository root by default) needs a verbatra config file directly inside it, for example `verbatra.config.ts` or `.verbatrarc.json`, plus the API key of your configured provider, passed from `secrets`:
+verbatra reads your locale files, finds what is missing or has drifted since the source changed, and fills the gaps through the AI or machine-translation provider you configure. `working-directory` (the repository root by default) needs a verbatra config file directly inside it, for example `verbatra.config.ts` or `.verbatrarc.json`, plus the API key of your provider, passed from `secrets`:
 
 ```yaml
 name: Translate
@@ -137,27 +40,50 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: verbatra/action@v1
         with:
-          version: 0.9.3
+          version: 0.12.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
 `v1` is the moving tag that tracks the latest release; see [Versioning](#versioning) for an immutable pin. See [Configuration](https://verbatra.kreitz-webdev.de/docs/config-file) and [Providers](https://verbatra.kreitz-webdev.de/docs/providers) for the full reference.
 
+## Choosing a command
+
+The `command` input selects which CLI command runs. All three report through the same annotations and job summary.
+
+| Command | Writes files | Needs an API key | Fails the step when |
+| --- | --- | --- | --- |
+| `translate` (default) | yes | yes | a locale fails, or is written only partially because keys were withheld |
+| `translate` with provider `none` | only translation-memory hits | no | as `translate`; keys left for a person pass the step with a warning (exit 3) |
+| `translate` with `dry-run: "true"` | no | no | translation could not be planned |
+| `check` | no | no | any locale has missing or stale keys |
+| `check` with `qa: "true"` | no | no | a locale is out of date, or a committed translation fails the quality check |
+| `check` with `require-reviewed: "true"` | no | no | a locale is out of date, or a machine-written translation is not approved |
+| `check` with `sensitive: "true"` | no | no | a locale is out of date, or the source or glossary holds sensitive content |
+| `diff` | no | no | any locale has pending changes |
+
+- Use **`check`** as a pull-request gate: the smallest, fastest signal, with per-locale counts of missing, stale, and up-to-date keys.
+- Use **`diff`** for the same gate when a reviewer needs to see *which* keys are pending. It lists key names per locale, split into missing and changed, and calls out orphaned keys (in a target locale but no longer in the source) separately; those never fail the step on their own.
+- Use **`translate --dry-run`** to preview a real run in translate's own terms (translated, unchanged, integrity-withheld, and provider-failure counts) without writing anything.
+
+## Examples
+
+The snippets below show the action step; wrap them in a workflow like the one above.
+
 ### Preview without spending
 
-Set `dry-run: true` to report what would change without calling a provider and without writing any file. A dry run never constructs a provider, so it needs no API key at all.
+`dry-run: "true"` reports what would change without calling a provider or writing a file. It never constructs a provider, so it needs no API key.
 
 ```yaml
       - uses: verbatra/action@v1
         with:
-          version: 0.9.3
+          version: 0.12.0
           dry-run: "true"
 ```
 
 ### Gate a pull request
 
-Set `command: check` to fail a pull request whose locale files have drifted from the source. `check` is read-only: it writes nothing, never constructs a provider, and needs no API key or `secrets` wiring at all, so it also runs on pull requests from forks.
+`command: check` fails a pull request whose locale files have drifted from the source. It is read-only and needs no API key or `secrets` wiring, so it also runs on pull requests from forks.
 
 ```yaml
 name: i18n gate
@@ -173,121 +99,240 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: verbatra/action@v1
         with:
-          version: 0.9.3
+          version: 0.12.0
           command: check
 ```
 
-The step fails when any locale has missing or stale keys, and the job summary names the drifted locales and their counts, so the reason is visible without opening the log.
+The step fails when any locale has missing or stale keys, and the job summary names the drifted locales and their counts.
 
-## Choosing a command
+### Check translation quality
 
-The `command` input selects which CLI command runs. All three report through the same annotations and job summary.
+`qa: "true"` with `command: check` runs `verbatra check --qa`: the placeholder, markup, ICU, and plural checks and the review flags over every committed target value, including ones typed by hand. It is read-only and keyless, and needs `version` `0.12.0` or newer. A `0.12.0` prerelease is rejected on purpose: semver ranks it below the release, and it is not guaranteed to carry the final contract.
 
-| Command | Writes files | Needs an API key | Fails the step when |
-| --- | --- | --- | --- |
-| `translate` (default) | yes | yes | translation fails for a locale |
-| `translate` with `dry-run: "true"` | no | no | translation could not be planned |
-| `check` | no | no | any locale has missing or stale keys |
-| `diff` | no | no | any locale has pending changes |
+```yaml
+      - uses: verbatra/action@v1
+        with:
+          version: 0.12.0
+          command: check
+          qa: "true"
+```
 
-- Use **`check`** as a pull-request gate: the smallest, fastest signal, with per-locale counts of missing, stale, and up-to-date keys.
-- Use **`diff`** for the same gate when a reviewer needs to see *which* keys are pending. It lists the key names per locale, split into missing and changed, and calls out orphaned keys (present in a target locale but no longer in the source) separately, since those never fail the step on their own.
-- Use **`translate --dry-run`** to preview the work a real run would do, in translate's own terms (translated, unchanged, integrity-withheld, and provider-failure counts), without writing anything.
+Each finding becomes an annotation naming the locale, key, and reason: `::error::` for a value the integrity gate would refuse, `::warning::` for a review reason. The step fails on any error. Add `qa-strict: "true"` to fail on warnings too, or `qa-severity: error` to report errors only (the CLI rejects `error` together with `qa-strict`, with exit code 2). `check` also warns, once per locale, about plurals that lack a CLDR plural category the target language uses (`PLURAL_CATEGORIES_INCOMPLETE`).
+
+### Require reviewed translations
+
+`require-reviewed: "true"` with `command: check` fails the step while any machine-written translation (origin `machine`, `memory`, `fuzzy`, or `agent`) is not approved in the committed `verbatra.provenance.json`, where Studio and the MCP review tools record decisions. It is read-only, keyless, combines with `qa`, and needs `version` `0.12.0` or newer.
+
+```yaml
+      - uses: verbatra/action@v1
+        with:
+          version: 0.12.0
+          command: check
+          require-reviewed: "true"
+```
+
+Each locale with unapproved keys gets one `REVIEW_REQUIRED` error annotation naming them. A corrupt `verbatra.provenance.json`, or one from a newer verbatra, fails the gate with `REVIEW_STATE_UNREADABLE`.
+
+### Scan for sensitive content
+
+`sensitive: "true"` with `command: check` scans the source file and glossary for content that looks sensitive, such as emails, keys, or card numbers, and fails on any finding. It is read-only, keyless, and needs `version` `0.12.0` or newer.
+
+```yaml
+      - uses: verbatra/action@v1
+        with:
+          version: 0.12.0
+          command: check
+          sensitive: "true"
+```
+
+### Limit a run to some locales
+
+`locales` takes a comma-separated subset of the configured target locales and works with `translate`, `check`, and `diff` on every supported CLI version.
+
+```yaml
+      - uses: verbatra/action@v1
+        with:
+          version: 0.12.0
+          command: check
+          locales: "de,fr"
+```
+
+### Translate a monorepo app
+
+`working-directory` must contain a recognized config file directly inside it. The lookup never walks up into a parent directory or the repository root, so a config at the outer root does not satisfy it. Set `config-path` to load a config from somewhere else; every recognized file name is listed in the [config file discovery order](https://verbatra.kreitz-webdev.de/docs/config-file#discovery-order).
+
+```yaml
+      - uses: verbatra/action@v1
+        with:
+          version: 0.12.0
+          working-directory: apps/docs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+### Hand keys to a person (human-only mode)
+
+A config with `provider: { id: "none" }` disables machine translation: `translate` fills keys only from exact translation-memory hits, reads no API key, and leaves the rest for a person. When it leaves any, the CLI exits `3`. That passes the step, writes one `::warning::` per locale naming the keys, and sets the `needs-human` output to `"true"`. Branch on it to hand the keys off, for example with `verbatra export`. Exit `3` needs `@verbatra/cli` `0.12.0` or newer; from `check` or `diff` it still fails the step.
+
+```yaml
+      - uses: verbatra/action@v1
+        id: verbatra
+        with:
+          version: 0.12.0
+      - if: steps.verbatra.outputs.needs-human == 'true'
+        run: echo "Some keys need a human translation; see the job summary."
+```
+
+### Translate and open a pull request
+
+Run `translate`, then let `peter-evans/create-pull-request` commit the changed locale files to a branch and open a pull request. The job needs `contents: write` and `pull-requests: write`, and the repository setting Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests" must be enabled. A pull request opened with the default `GITHUB_TOKEN` does not trigger other workflows, so your `check` gate will not run on it unless you pass a personal access token or GitHub App token as the `token` input.
+
+```yaml
+name: Translate
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  translate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: verbatra/action@v1
+        with:
+          version: 0.12.0
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        with:
+          branch: verbatra/translations
+          commit-message: "chore(i18n): update translations"
+          title: "chore(i18n): update translations"
+          body: "Translations updated by the verbatra action."
+```
 
 ## Inputs
 
-Every input and its default, generated from [`action.yml`](./action.yml).
-`version` is the only required one.
+`version` is the only required input. The table says when each one applies; a value used with the wrong command fails the step before the CLI is installed.
+
+| Input | Default | Applies to |
+| --- | --- | --- |
+| `version` | none (required) | every command |
+| `command` | `translate` | every command |
+| `config-path` | empty | every command |
+| `working-directory` | empty (repository root) | every command |
+| `dry-run` | `"false"` | `translate` only |
+| `qa` | `"false"` | `check` only |
+| `qa-severity` | empty (errors and warnings) | `check` with `qa` |
+| `qa-strict` | `"false"` | `check` with `qa` |
+| `require-reviewed` | `"false"` | `check` only |
+| `sensitive` | `"false"` | `check` only |
+| `locales` | empty (every target locale) | `translate`, `check`, `diff` |
+| `node-version` | `"24"` | every command |
+
+The reference below is generated from [`action.yml`](./action.yml).
 
 <!-- start usage -->
 ```yaml
 - uses: verbatra/action@v1
   with:
-    # The @verbatra/cli version to run, e.g. 1.2.3. PIN this to an exact version for
-    # reproducible, supply-chain-safe CI; do NOT use a floating tag such as "latest" (it
-    # pulls whatever is newest at run time, which is non-reproducible and would auto-pull
-    # a compromised release). The action rejects anything that is not an exact semver
-    # (dist-tags, ranges, and ^/~ prefixes all fail the step). Must be 0.9.3 or newer:
-    # older releases resolve a verbatra.config.ts import of defineConfig from
-    # @verbatra/cli or @verbatra/sdk against the config file's own location rather than
-    # against the running CLI, and the action no longer works around that. Required.
+    # Exact @verbatra/cli version to install, for example 0.12.0. Must be 0.9.3 or newer;
+    # tags, ranges and prefixes are rejected.
     version: ''
 
-    # Which verbatra command to run. One of "translate" (default, writes translations),
-    # "check" (read-only, exits 1 when any locale has missing or stale keys), or "diff"
-    # (read-only, exits 1 when any locale has pending changes). The read-only commands
-    # need no provider API key, so they work as a CI gate on a fork pull request. Anything
-    # outside that set fails the step.
+    # The verbatra command to run: "translate" (default), "check" or "diff". The last two
+    # are read-only and need no API key.
     # Default: translate
     command: translate
 
-    # Explicit config file to load (maps to --config). A relative path resolves against
-    # working-directory, not against the repository root. Empty (the default) requires a
-    # recognized verbatra config file directly inside working-directory; the step fails
-    # before installing the CLI when none is found there. The lookup is strict and not
-    # inherited: it never walks up into a parent directory or the repository root, even
-    # when one of them holds a valid config.
+    # Config file to load (--config). A relative path resolves against working-directory.
+    # When empty, a config must exist directly inside working-directory; parent
+    # directories are never searched.
     # Default: ''
     config-path: ''
 
-    # Directory to resolve config and locale files against (maps to --cwd). Config lookup
-    # (when config-path is empty) is strict: it looks only directly inside this directory,
-    # never a parent or ancestor, even when working-directory is unset and resolves to the
-    # repository root. For example, in a monorepo where the app to translate lives at
-    # apps/docs, set working-directory to apps/docs and put the config there; a config at
-    # the repository root does not satisfy the check.
+    # Directory holding the verbatra config and locale files (--cwd). Defaults to the
+    # repository root; in a monorepo, set it to the app directory.
     # Default: ''
     working-directory: ''
 
-    # Report what would change without calling a provider or writing (maps to --dry-run).
-    # Applies only to the translate command; combining it with check or diff fails the
-    # step, because those commands are already read-only and the CLI rejects the flag.
+    # Preview a translate run without calling a provider or writing files (--dry-run).
+    # Only valid with command translate. "true" or "false".
     # Default: false
     dry-run: "false"
 
-    # Node.js version to set up for running the CLI.
+    # Run the quality check over every committed translation and annotate each finding
+    # (--qa). Only valid with command check; needs CLI 0.12.0 or newer. "true" or "false".
+    # Default: false
+    qa: "false"
+
+    # Lowest quality-check severity to report, "error" or "warning" (--severity). Empty
+    # reports both. Requires qa; "error" cannot be combined with qa-strict.
+    # Default: ''
+    qa-severity: ''
+
+    # Also fail when the quality check reports only warnings (--strict). Requires qa.
+    # "true" or "false".
+    # Default: false
+    qa-strict: "false"
+
+    # Fail while any machine-written translation is not approved in
+    # verbatra.provenance.json (--require-reviewed). Only valid with command check; needs
+    # CLI 0.12.0 or newer. "true" or "false".
+    # Default: false
+    require-reviewed: "false"
+
+    # Scan the source file and glossary for sensitive content such as emails, keys or card
+    # numbers, and fail on any finding (--sensitive). Only valid with command check; needs
+    # CLI 0.12.0 or newer. "true" or "false".
+    # Default: false
+    sensitive: "false"
+
+    # Comma-separated subset of target locales, for example "de,fr" (--locales). Empty
+    # runs every target locale. Only letters, digits, "-", "_" and commas are accepted.
+    # Default: ''
+    locales: ''
+
+    # Node.js version to set up. For CLI 0.13.0 or newer it must be 22.22.0 or newer on
+    # the 22 line, or an even-numbered line from 24 up. Older CLI rules are in the README.
     # Default: 24
     node-version: "24"
 ```
 <!-- end usage -->
 
-`version` names the `@verbatra/cli` release the action installs. It is a
-different number from the action's own `v1` tag in `uses:`; see
-[Versioning](#versioning). For what `command` selects, see
-[Choosing a command](#choosing-a-command). For how `config-path` and
-`working-directory` interact, see [Config discovery](#config-discovery).
+`version` names the `@verbatra/cli` release the action installs. It is a different number from the action's own `v1` tag in `uses:`; see [Versioning](#versioning).
 
 ## Outputs
 
-The action declares no outputs: `action.yml` has no `outputs:` block. Results are
-delivered as annotations, a job summary, and the job's exit status.
+| Output | Value |
+| --- | --- |
+| `needs-human` | `"true"` when `translate` exited 3 because machine translation is disabled by policy and keys are left for a person, otherwise `"false"` |
 
-## Config discovery
+Everything else is delivered as annotations, a job summary, and the job's exit status. See [Hand keys to a person](#hand-keys-to-a-person-human-only-mode).
 
-`working-directory` (the repository root by default) must contain a recognized verbatra config file directly inside it, for example `verbatra.config.ts` or `.verbatrarc.json`. The lookup never walks up into a parent directory or the repository root, even when an ancestor holds a valid config, and the action always passes the resolved config to the CLI explicitly with `--config`. If no config is found there, the step fails before installing the CLI, naming the exact directory it checked.
+## Job summary and annotations
 
-In a monorepo, point `working-directory` at the app you are translating:
+Every run writes a job summary to `GITHUB_STEP_SUMMARY` and annotates failures with `::error::` workflow commands, then exits with the CLI's own exit code, after the annotations and summary are emitted. The exception is `translate` exiting `3`, which passes the step.
 
-```yaml
-      with:
-        version: 0.9.3
-        working-directory: apps/docs
-```
+- GitHub shows at most 10 annotations of each severity per step, so past that the action adds one notice counting the rest. The job summary is the full report.
+- A per-locale annotation names the locale file (`file=`) when it can be resolved from the config's `files.pattern` within 10 seconds, so GitHub shows it in the pull request's changed files.
+- A `translate` locale is `ok`, `partial` (written, but some keys withheld), or `failed`; `partial` gets its own `LOCALE_PARTIAL` annotation.
+- A whole-run failure shows the error code, the wrapped cause, and the CLI's `hint` as a `Next step:`. Every code is on [Error codes](https://verbatra.kreitz-webdev.de/docs/error-codes), and every exit code on [Exit codes and JSON output](https://verbatra.kreitz-webdev.de/docs/cli/output#exit-codes).
 
-Here a recognized config must exist directly inside `apps/docs`; a config at the outer repository root does not satisfy the check. Set `config-path` to load a config from somewhere else instead.
-
-See the [GitHub Action guide](https://verbatra.kreitz-webdev.de/docs/github-action) for the full rules, and [config file discovery order](https://verbatra.kreitz-webdev.de/docs/config-file#discovery-order) for every recognized file name.
+The full behavior, including the JSON schemas the action reads, is in the [GitHub Action guide](https://verbatra.kreitz-webdev.de/docs/github-action).
 
 ## Permissions
 
-A composite action cannot declare its own `permissions:`; only the consuming workflow can. Set `permissions:` to least privilege at the workflow or job level. The documented happy path needs only `contents: read`. Do not grant anything broader unless your own surrounding steps require it.
+A composite action cannot declare its own `permissions:`; only the consuming workflow can. The `translate`, `check`, and `diff` examples above need only `contents: read`. Grant more on the job that needs it, as in [Translate and open a pull request](#translate-and-open-a-pull-request), rather than widening the whole workflow.
 
 ```yaml
 permissions:
   contents: read
 ```
-
-If you add steps that commit the translated files back or open a pull request, grant the extra scope on that job alone rather than widening the whole workflow.
 
 ## Secret wiring
 
@@ -300,57 +345,60 @@ API keys come only from environment variables, never from action inputs or a lit
 | `gemini` | `GEMINI_API_KEY` |
 | `deepl` | `DEEPL_API_KEY` |
 | `google-translate` | `GOOGLE_TRANSLATE_API_KEY` |
-| `openai-compatible` | `OPENAI_COMPATIBLE_API_KEY`, or the variable named by `provider.options.apiKeyEnvVar`; omit entirely for a server that needs no key |
+| `opencode` | `OPENCODE_API_KEY`; needs CLI 0.12.0 or newer |
+| `openai-compatible` | `OPENAI_COMPATIBLE_API_KEY`, or the variable named by `provider.options.apiKeyEnvVar`; omit entirely for a server that needs no key. An `apiKeyEnvVar` naming `OPENCODE_API_KEY` is rejected (`CONFIG_INVALID`): use the `opencode` provider instead |
+| `libretranslate` | `LIBRETRANSLATE_API_KEY`, only when your server requires a key |
+| `none` | none; machine translation is disabled and keys are left for a person; needs CLI 0.12.0 or newer |
 
-Set only the keys your configured provider needs, and each value must be a `${{ secrets.* }}` reference, never a literal. Keys are never echoed: the action's own error messages name the variable but never a value.
+Set only the keys your configured provider needs, each as a `${{ secrets.* }}` reference, never a literal. The action's error messages name the variable but never a value.
 
-## Job summary and annotations
+## Requirements
 
-Every run writes a job summary to `GITHUB_STEP_SUMMARY` (a per-locale counts table, or a whole-run failure heading) and annotates failures with `::error::` workflow commands, one per affected locale or one for a whole-run failure. The job then exits with the CLI's own exit code, and it does so only after the annotations and the summary have been emitted.
+- A GitHub-hosted or self-hosted runner with `bash`, on Actions Runner v2.327.1 or newer. The action sets up Node.js itself via `actions/setup-node` v7.1.0, which runs on the `node24` runtime, so no Node.js step of your own is required.
+- Network access to the npm registry, to install `@verbatra/cli` at run time.
+- A verbatra config directly inside the resolved `working-directory`, plus locale files there.
+- Node.js 22.22.0, 24, and 26 are the versions this repository's own CI runs the action tests on.
+- A `node-version` the pinned CLI supports. The step fails before installing the CLI when it resolves outside the range:
+
+| `version` | Accepted Node.js |
+| --- | --- |
+| `0.13.0` or newer (a prerelease included) | 22.22.0 or newer on the 22 line, or an even-numbered line from 24 up (for example 24 or 26); stricter than the CLI's own `engines` range |
+| `0.12.x` | 22.18.0 or newer on the 22 line, or 24 or newer |
+| older than `0.12.0` | 22.14.0 or newer |
 
 ## Versioning
 
-`v1` is the only maintained line: every fix and feature lands there. Pin `v1` for convenience (it moves to the latest `v1.x.y` release), a specific `v1.x.y` tag for an immutable minor pin, or a full commit SHA for the most reproducible reference:
+`v1` is the only maintained line: every fix and feature lands there. Pin `v1` for convenience (it moves to the latest `v1.x.y` release), a specific `v1.x.y` tag to pin a release (a tag can in principle be moved), or a full commit SHA, the only immutable reference:
 
 ```yaml
-      - uses: verbatra/action@0221b030d517d8af621fb6b812fcfd17a1f940ee # v1.2.0
+      - uses: verbatra/action@dc853313e805e3acfd8f7e78eab474794d4388a0 # v1.4.0
 ```
 
 Keep the human-readable version in a trailing comment so the pin stays reviewable, and let Dependabot propose the SHA bumps.
 
-An early `v2` prerelease existed briefly as a one-time breaking snapshot; it has been retired in favor of this single, continuously updated `v1` line. [What's new in v1](#whats-new-in-v1) lists every release on it, newest first.
-
-Two things need pinning for reproducible, supply-chain-safe CI: the `uses:` reference above, and the `version` input, which must be an exact semver `@verbatra/cli` release (`0.9.3` or newer) rather than a floating tag such as `latest` or a range. The action rejects anything else before installing.
-
-## Requirements
-
-- A GitHub-hosted or self-hosted runner with `bash` available, on Actions Runner v2.327.1 or newer. The action sets up Node.js itself via `actions/setup-node` v7.0.0, which runs on the `node24` runtime and needs that runner floor, so no Node.js step of your own is required.
-- Network access to the npm registry, to install `@verbatra/cli` at run time.
-- A verbatra config directly inside the resolved `working-directory` (the repository root by default), plus locale files there. See [Config discovery](#config-discovery).
+The `version` input needs pinning too. It must be an exact semver `@verbatra/cli` release, `0.9.3` or newer, never a floating tag such as `latest` or a range: a floating reference pulls whatever is newest at run time, which is not reproducible and would auto-pull a compromised release. The action rejects anything else before installing. The `0.9.3` floor exists because earlier CLI releases resolve a `verbatra.config.ts` import of `defineConfig` against the config file's own location instead of the running CLI.
 
 ## The verbatra project
 
-This action is the CI surface of verbatra, not a separate tool. It wraps the same `@verbatra/cli` you run locally, at a version you pin, so a CI run and a developer's run do the same work.
+This action is the CI surface of verbatra: it runs the same `@verbatra/cli` you run locally, at a version you pin.
 
 | Where | What it is |
 | --- | --- |
-| [github.com/verbatra/verbatra](https://github.com/verbatra/verbatra) | The main project: the `@verbatra/cli` command-line tool, the `@verbatra/sdk` programmatic API, and the `@verbatra/studio` local dashboard. |
-| [`@verbatra/cli` on npm](https://www.npmjs.com/package/@verbatra/cli) | The package this action installs and runs. |
-| [verbatra.kreitz-webdev.de](https://verbatra.kreitz-webdev.de) | The documentation site, including the [GitHub Action guide](https://verbatra.kreitz-webdev.de/docs/github-action) and the [CLI reference](https://verbatra.kreitz-webdev.de/docs/cli). |
-
-Issues about translation behavior, formats, providers, or the CLI itself belong in the [main repository](https://github.com/verbatra/verbatra/issues). Issues about the action's inputs, annotations, or job summary belong [here](https://github.com/verbatra/action/issues).
-
-## Security
-
-Provider API keys are never accepted as an action input; they are read only from the environment, passed in from `${{ secrets.* }}`. Every `uses:` reference in this repository is pinned to a full commit SHA, the lockfile is committed and CI installs are frozen, and the `version` input is rejected unless it is an exact semver version. Locale and key names taken from CLI output are percent-encoded in annotations and escaped in the job summary, so a crafted key cannot forge a workflow command or inject markdown structure. To report a vulnerability, see [SECURITY.md](./SECURITY.md).
+| [verbatra/verbatra](https://github.com/verbatra/verbatra) | The main project: `@verbatra/cli`, the `@verbatra/sdk` API, the `@verbatra/studio` dashboard, and the `@verbatra/mcp` MCP server |
+| [verbatra/skills](https://github.com/verbatra/skills) | Agent skills for the CLI, MCP tools, and Studio |
+| [`@verbatra/cli` on npm](https://www.npmjs.com/package/@verbatra/cli) | The package this action installs |
 
 ## Documentation
 
-The hosted documentation site at [verbatra.kreitz-webdev.de](https://verbatra.kreitz-webdev.de) is the canonical reference. The [GitHub Action guide](https://verbatra.kreitz-webdev.de/docs/github-action) covers this action in the context of a full project, and the [CLI reference](https://verbatra.kreitz-webdev.de/docs/cli) documents every command and flag the action runs on your behalf.
+The [documentation site](https://verbatra.kreitz-webdev.de) is the canonical reference: the [GitHub Action guide](https://verbatra.kreitz-webdev.de/docs/github-action), the [CLI reference](https://verbatra.kreitz-webdev.de/docs/cli), and [Providers](https://verbatra.kreitz-webdev.de/docs/providers).
+
+## Security
+
+API keys are read only from the environment and never accepted as an input; every `uses:` reference in this repository's workflows and `action.yml` is pinned to a full commit SHA, and the `version` input must be an exact semver. Locale and key names from CLI output are percent-encoded in annotations and escaped in the job summary, so a crafted key cannot forge a workflow command or inject markdown. To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](./CONTRIBUTING.md) and the [Code of Conduct](./CODE_OF_CONDUCT.md) first; they follow the main project's guidelines, with the differences this repository actually has (npm rather than pnpm, no changesets, no commit hook). Commits here follow Conventional Commits. Run `npm ci && npm test` before opening a pull request; the same suite runs in CI on Node 22.14.0 and 24, alongside a job that runs the action against itself.
+Read [CONTRIBUTING.md](./CONTRIBUTING.md) and the [Code of Conduct](./CODE_OF_CONDUCT.md) first. Issues about translation behavior, formats, providers, or the CLI belong in the [main repository](https://github.com/verbatra/verbatra/issues); issues about this action's inputs, annotations, or job summary belong [here](https://github.com/verbatra/action/issues). Run `npm ci && npm test && npm run test:shell` before opening a pull request.
 
 ## License
 
